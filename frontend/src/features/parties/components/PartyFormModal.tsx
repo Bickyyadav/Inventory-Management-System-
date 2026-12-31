@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { Modal } from '@/components/ui/Modal';
+import { Select } from '@/components/ui/Select';
 import type {
   BalanceType,
   Party,
@@ -199,14 +200,15 @@ export function PartyFormModal({
             <label className="mb-1.5 block text-xs font-medium text-slate-300">
               Balance Type
             </label>
-            <select
+            <Select<BalanceType>
               value={balanceType}
-              onChange={(e) => setBalanceType(e.target.value as BalanceType)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 focus:outline-none"
-            >
-              <option value="RECEIVABLE">Receive (rec)</option>
-              <option value="PAYABLE">Give (give)</option>
-            </select>
+              onChange={setBalanceType}
+              ariaLabel="Balance Type"
+              options={[
+                { value: 'RECEIVABLE', label: 'Receive (rec)' },
+                { value: 'PAYABLE', label: 'Give (give)' },
+              ]}
+            />
           </div>
         </div>
 

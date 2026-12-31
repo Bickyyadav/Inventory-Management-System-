@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { KpiCard } from '@/components/ui/KpiCard';
+import { Select } from '@/components/ui/Select';
 import { formatCurrency } from '@/lib/format';
 import { useParties } from '../hooks/useParties';
 import type {
@@ -84,7 +85,7 @@ export function PartyTabContent({ partyType }: PartyTabContentProps) {
         <button
           type="button"
           onClick={handleOpenCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400"
+          className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 shadow-[0_0_24px_rgba(245,158,11,0.28)] transition-all hover:bg-amber-400"
         >
           <Plus className="h-4 w-4" />
           Add {label}
@@ -113,29 +114,30 @@ export function PartyTabContent({ partyType }: PartyTabContentProps) {
         />
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="relative z-20 flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-4 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`Search ${label.toLowerCase()} by name, phone, email, or PAN...`}
-            className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2.5 pr-4 pl-10 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+            className="w-full rounded-xl border border-white/10 bg-black/40 py-2.5 pr-4 pl-10 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500/70 focus:outline-none"
           />
         </div>
 
-        <select
+        <Select<PartyStatusFilter>
           value={status}
-          onChange={(e) => setStatus(e.target.value as PartyStatusFilter)}
-          aria-label="Filter by status"
-          className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 focus:outline-none sm:w-48"
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="pending">Pending Balance</option>
-          <option value="inactive">Inactive</option>
-        </select>
+          onChange={setStatus}
+          ariaLabel="Filter by status"
+          className="sm:w-48"
+          options={[
+            { value: 'all', label: 'All Status' },
+            { value: 'active', label: 'Active' },
+            { value: 'pending', label: 'Pending Balance' },
+            { value: 'inactive', label: 'Inactive' },
+          ]}
+        />
       </div>
 
       {error ? (
@@ -144,11 +146,11 @@ export function PartyTabContent({ partyType }: PartyTabContentProps) {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.025] backdrop-blur-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-800 bg-slate-950/60 text-xs uppercase text-slate-400">
+              <tr className="border-b border-white/8 bg-black/30 text-[11px] tracking-wider text-zinc-400 uppercase">
                 <th className="px-4 py-3.5 font-medium">Name</th>
                 <th className="px-4 py-3.5 font-medium">Contact Detail</th>
                 <th className="px-4 py-3.5 text-right font-medium">

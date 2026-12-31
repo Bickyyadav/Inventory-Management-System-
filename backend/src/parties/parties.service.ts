@@ -32,7 +32,7 @@ export interface PartyBalanceView {
 
 @Injectable()
 export class PartiesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   private computePartyBalances(
     openingBalance: number,
@@ -82,14 +82,14 @@ export class PartiesService {
         ...(status === 'inactive' ? { isActive: false } : {}),
         ...(search
           ? {
-              OR: [
-                { name: { contains: search, mode: 'insensitive' } },
-                { phone: { contains: search, mode: 'insensitive' } },
-                { email: { contains: search, mode: 'insensitive' } },
-                { panNumber: { contains: search, mode: 'insensitive' } },
-                { address: { contains: search, mode: 'insensitive' } },
-              ],
-            }
+            OR: [
+              { name: { contains: search, mode: 'insensitive' } },
+              { phone: { contains: search, mode: 'insensitive' } },
+              { email: { contains: search, mode: 'insensitive' } },
+              { panNumber: { contains: search, mode: 'insensitive' } },
+              { address: { contains: search, mode: 'insensitive' } },
+            ],
+          }
           : {}),
       },
       include: {
@@ -141,12 +141,12 @@ export class PartiesService {
     const items =
       status === 'pending'
         ? mapped.filter((p) =>
-            type === PartyType.SUPPLIER
-              ? p.toGive > 0
-              : type === PartyType.CUSTOMER
-                ? p.toReceive > 0
-                : p.toGive > 0 || p.toReceive > 0,
-          )
+          type === PartyType.SUPPLIER
+            ? p.toGive > 0
+            : type === PartyType.CUSTOMER
+              ? p.toReceive > 0
+              : p.toGive > 0 || p.toReceive > 0,
+        )
         : mapped;
 
     const totalToGive = Number(

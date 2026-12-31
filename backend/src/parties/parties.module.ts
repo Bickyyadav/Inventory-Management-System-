@@ -6,4 +6,4 @@ import { PartiesService } from './parties.service.js';
   controllers: [PartiesController],
   providers: [PartiesService]
 })
-export class PartiesModule {}
+export class PartiesModule { }

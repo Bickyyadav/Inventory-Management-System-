@@ -1,5 +1,5 @@
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+  process.env.NEXT_PUBLIC_API_URL?.trim() || 'http://localhost:3000';
 
 export class ApiError extends Error {
   constructor(
@@ -25,19 +25,31 @@ export async function apiRequest<T>(
     cache: 'no-store',
   });
 
+  const contentType = response.headers.get('content-type') ?? '';
+  const isJson = contentType.includes('application/json');
+
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
-    try {
-      const body = await response.json();
-      if (Array.isArray(body?.message)) {
-        message = body.message.join(', ');
-      } else if (typeof body?.message === 'string') {
-        message = body.message;
+    if (isJson) {
+      try {
+        const body = await response.json();
+        if (Array.isArray(body?.message)) {
+          message = body.message.join(', ');
+        } else if (typeof body?.message === 'string') {
+          message = body.message;
+        }
+      } catch {
+        // ignore parse failure
       }
-    } catch {
-      // ignore non-JSON error bodies
     }
     throw new ApiError(response.status, message);
+  }
+
+  if (!isJson) {
+    throw new ApiError(
+      response.status,
+      `Expected JSON from ${url}, but received ${contentType || 'non-JSON response'}. Check that the backend is running on ${API_BASE_URL}.`,
+    );
   }
 
   return response.json() as Promise<T>;
