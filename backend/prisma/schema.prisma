@@ -1,0 +1,856 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum UnitKind {
+  PIECE
+  WEIGHT
+  VOLUME
+  LENGTH
+  AREA
+  BAG
+  OTHER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum PartyType {
+  CUSTOMER
+  SUPPLIER
+  BOTH
+}
+
+enum UserRoleType {
+  ADMIN
+  STAFF
+}
+
+enum BalanceType {
+  RECEIVABLE
+  PAYABLE
+}
+
+enum ProductCategory {
+  RED_BLOCK
+  WHITE_BLOCK
+  RAW_MATERIAL
+  OTHER
+}
+
+enum DocumentStatus {
+  DRAFT
+  POSTED
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+  RETURNED
+}
+
+enum PaymentDirection {
+  IN
+  OUT
+}
+
+enum PaymentMethod {
+  CASH
+  BANK
+  ESEWA
+  KHALTI
+  IME_PAY
+  CHEQUE
+  OTHER
+}
+
+enum AccountType {
+  CASH
+  BANK
+  WALLET
+}
+
+enum StockMovementType {
+  OPENING
+  PURCHASE
+  PURCHASE_RETURN
+  SALE
+  SALE_RETURN
+  ADJUSTMENT
+  PRODUCTION_IN
+  PRODUCTION_OUT
+  TRANSFER_IN
+  TRANSFER_OUT
+}
+
+enum AdjustmentDirection {
+  INCREASE
+  DECREASE
+}
+
+enum IncomeExpenseType {
+  INCOME
+  EXPENSE
+}
+
+enum ReminderType {
+  TO_GIVE
+  TO_RECEIVE
+  CUSTOM
+}
+
+enum ReminderStatus {
+  PENDING
+  DONE
+  CANCELLED
+}
+
+enum ProductionStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TransferStatus {
+  DRAFT
+  COMPLETED
+  CANCELLED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  POST
+  CANCEL
+  PAYMENT
+  PERMISSION_CHANGE
+}
+
+enum PayrollStatus {
+  DRAFT
+  PAID
+  PARTIALLY_PAID
+  CANCELLED
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  description String?
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+model User {
+  id                 String            @id @default(cuid())
+  name               String
+  email              String            @unique
+  phone              String?           @unique
+  passwordHash       String
+  roleType           UserRoleType      @default(STAFF)
+  status             RecordStatus      @default(ACTIVE)
+  lastLoginAt        DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  createdById        String?
+  createdBy          User?             @relation("UserCreator", fields: [createdById], references: [id])
+  createdUsers       User[]            @relation("UserCreator")
+  userRoles          UserRole[]
+  auditLogs          AuditLog[]
+  salesCreated       Sale[]            @relation("SaleCreator")
+  purchasesCreated   Purchase[]        @relation("PurchaseCreator")
+  paymentsCreated    Payment[]         @relation("PaymentCreator")
+  adjustmentsCreated StockAdjustment[] @relation("AdjustmentCreator")
+  payrollsCreated    Payroll[]         @relation("PayrollCreator")
+  remindersCreated   Reminder[]        @relation("ReminderCreator")
+
+  @@index([roleType, status])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique // e.g. sales.create, stock.adjust, reports.profit_loss
+  module      String
+  action      String
+  description String?
+  roles       RolePermission[]
+
+  @@index([module])
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+// customers and suppliers
+model Party {
+  id             String             @id @default(cuid())
+  code           String?            @unique
+  type           PartyType
+  name           String
+  phone          String?
+  alternatePhone String?
+  email          String?
+  address        String?
+  panNumber      String?
+  openingBalance Decimal            @default(0) @db.Decimal(18, 2)
+  balanceType    BalanceType?
+  notes          String?
+  isActive       Boolean            @default(true)
+  // Instead of permanently removing a customer from the database, you can mark deleted. This protects historical invoices and records.
+  isDeleted      Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  sales          Sale[]
+  purchases      Purchase[]
+  payments       Payment[]
+  ledgerEntries  PartyLedgerEntry[]
+  reminders      Reminder[]
+  quotations     Quotation[]
+
+  @@index([name])
+  @@index([type, isActive])
+}
+
+//category of product 
+model ProductCategoryMaster {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+//product should be in differebt unit 
+model Unit {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  shortName String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+model Product {
+  id                String                 @id @default(cuid())
+  // Unique product code. Every product gets its own code.
+  sku               String                 @unique
+  name              String
+  description       String?
+  category          ProductCategory        @default(OTHER)
+  categoryId        String?
+  categoryMaster    ProductCategoryMaster? @relation(fields: [categoryId], references: [id])
+  unitId            String?
+  unit              Unit?                  @relation(fields: [unitId], references: [id])
+  purchasePrice     Decimal                @default(0) @db.Decimal(18, 4)
+  salesPrice        Decimal                @default(0) @db.Decimal(18, 4)
+  mrp               Decimal?               @db.Decimal(18, 4)
+  openingStock      Decimal                @default(0) @db.Decimal(18, 3)
+  // Stock threshold that can trigger a low-stock warning.
+  reorderLevel      Decimal                @default(0) @db.Decimal(18, 3)
+  // Whether the system should track stock for this product.
+  trackStock        Boolean                @default(true)
+  isActive          Boolean                @default(true)
+  isDeleted         Boolean                @default(false)
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  saleItems         SaleItem[]
+  purchaseItems     PurchaseItem[]
+  stockMovements    StockMovement[]
+  adjustmentItems   StockAdjustmentItem[]
+  productionInputs  ProductionMaterial[]
+  productionOutputs ProductionOutput[]
+
+  @@index([name])
+  @@index([category])
+}
+
+// where your company's money is stored
+model Account {
+  id              String               @id @default(cuid())
+  name            String               @unique
+  type            AccountType
+  accountNumber   String?
+  openingBalance  Decimal              @default(0) @db.Decimal(18, 2)
+  currentBalance  Decimal              @default(0) @db.Decimal(18, 2)
+  isActive        Boolean              @default(true)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  payments        Payment[]
+  transactions    AccountTransaction[]
+  payrollPayments PayrollPayment[]
+
+  @@index([type, isActive])
+}
+
+// recording materials you buy
+model Purchase {
+  id             String              @id @default(cuid())
+  // Unique purchase bill number.
+  billNumber     String              @unique
+  // Identifies the supplier
+  supplierId     String
+  supplier       Party               @relation(fields: [supplierId], references: [id])
+  billDate       DateTime            @default(now())
+  // Date by which you should pay.
+  dueDate        DateTime?
+  // Draft, posted, partially paid, paid, etc.
+  status         DocumentStatus      @default(DRAFT)
+  subtotal       Decimal             @default(0) @db.Decimal(18, 2)
+  discount       Decimal             @default(0) @db.Decimal(18, 2)
+  vatRate        Decimal             @default(0) @db.Decimal(5, 2)
+  vatAmount      Decimal             @default(0) @db.Decimal(18, 2)
+  // transport or other additional cost.
+  additionalCost Decimal             @default(0) @db.Decimal(18, 2)
+  total          Decimal             @default(0) @db.Decimal(18, 2)
+  // How much you have already paid.
+  paidAmount     Decimal             @default(0) @db.Decimal(18, 2)
+  notes          String?
+  attachmentUrl  String?
+  // User who created the purchase.
+  createdById    String?
+  createdBy      User?               @relation("PurchaseCreator", fields: [createdById], references: [id])
+  items          PurchaseItem[]
+  payments       PaymentAllocation[]
+  returns        PurchaseReturn[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([supplierId, billDate])
+  @@index([status, billDate])
+}
+
+// purchase can contain multiple products. So we need another model to store each product line
+model PurchaseItem {
+  id         String   @id @default(cuid())
+  // productId identifies the product
+  purchaseId String
+  purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  quantity   Decimal  @db.Decimal(18, 3)
+  unitPrice  Decimal  @db.Decimal(18, 4)
+  discount   Decimal  @default(0) @db.Decimal(18, 2)
+  lineTotal  Decimal  @db.Decimal(18, 2)
+
+  @@index([productId])
+}
+
+// selling blocks to customers
+model Sale {
+  id             String              @id @default(cuid())
+  // Unique invoice number.
+  invoiceNumber  String              @unique
+  // Customer who purchased the products.
+  customerId     String
+  customer       Party               @relation(fields: [customerId], references: [id])
+  // Date of sale
+  invoiceDate    DateTime            @default(now())
+  // Payment deadline.
+  dueDate        DateTime?
+  status         DocumentStatus      @default(DRAFT)
+  subtotal       Decimal             @default(0) @db.Decimal(18, 2)
+  discount       Decimal             @default(0) @db.Decimal(18, 2)
+  vatRate        Decimal             @default(0) @db.Decimal(5, 2)
+  vatAmount      Decimal             @default(0) @db.Decimal(18, 2)
+  additionalCost Decimal             @default(0) @db.Decimal(18, 2)
+  total          Decimal             @default(0) @db.Decimal(18, 2)
+  paidAmount     Decimal             @default(0) @db.Decimal(18, 2)
+  notes          String?
+  attachmentUrl  String?
+  createdById    String?
+  createdBy      User?               @relation("SaleCreator", fields: [createdById], references: [id])
+  items          SaleItem[]
+  payments       PaymentAllocation[]
+  returns        SalesReturn[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([customerId, invoiceDate])
+  @@index([status, invoiceDate])
+}
+
+model SaleItem {
+  id        String  @id @default(cuid())
+  saleId    String
+  sale      Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Decimal @db.Decimal(18, 3)
+  unitPrice Decimal @db.Decimal(18, 4)
+  discount  Decimal @default(0) @db.Decimal(18, 2)
+  lineTotal Decimal @db.Decimal(18, 2)
+
+  @@index([productId])
+}
+
+// recording money received and paid
+model Payment {
+  id          String              @id @default(cuid())
+  // Unique payment voucher number.
+  voucherNo   String              @unique
+  direction   PaymentDirection
+  // Customer or supplier connected to the payment
+  partyId     String?
+  party       Party?              @relation(fields: [partyId], references: [id])
+  // Which company account received or paid the money
+  accountId   String
+  account     Account             @relation(fields: [accountId], references: [id])
+  method      PaymentMethod
+  // Payment amount
+  amount      Decimal             @db.Decimal(18, 2)
+  // Bank transaction ID, cheque number or wallet reference.
+  reference   String?
+  paymentDate DateTime            @default(now())
+  note        String?
+  // Employee who entered the payment.
+  createdById String?
+  createdBy   User?               @relation("PaymentCreator", fields: [createdById], references: [id])
+  allocations PaymentAllocation[]
+  createdAt   DateTime            @default(now())
+
+  @@index([partyId, paymentDate])
+  @@index([direction, paymentDate])
+}
+
+// connecting payments with invoices Because one customer may pay one invoice in several instalments, or make one payment that covers multiple invoices.
+model PaymentAllocation {
+  id         String    @id @default(cuid())
+  // Which payment was made.
+  paymentId  String
+  payment    Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  // Which sales invoice received the payment, if applicable
+  saleId     String?
+  // Which purchase bill received the payment, if applicable.
+  sale       Sale?     @relation(fields: [saleId], references: [id])
+  purchaseId String?
+  purchase   Purchase? @relation(fields: [purchaseId], references: [id])
+  // How much of the payment was allocated to that bill.
+  amount     Decimal   @db.Decimal(18, 2)
+
+  @@index([saleId])
+  @@index([purchaseId])
+}
+
+// customer and supplier account history
+model PartyLedgerEntry {
+  id            String   @id @default(cuid())
+  partyId       String
+  party         Party    @relation(fields: [partyId], references: [id])
+  entryDate     DateTime @default(now())
+  // tells you what kind of document created the entry, such as SALE, PURCHASE or PAYMENT.
+  referenceType String
+  // stores the ID of that document.
+  referenceId   String
+  description   String?
+  debit         Decimal  @default(0) @db.Decimal(18, 2)
+  credit        Decimal  @default(0) @db.Decimal(18, 2)
+  createdAt     DateTime @default(now())
+
+  @@index([partyId, entryDate])
+  @@index([referenceType, referenceId])
+}
+
+// the history of every stock change
+model StockMovement {
+  id            String            @id @default(cuid())
+  productId     String
+  product       Product           @relation(fields: [productId], references: [id])
+  movementType  StockMovementType
+  quantityIn    Decimal           @default(0) @db.Decimal(18, 3)
+  quantityOut   Decimal           @default(0) @db.Decimal(18, 3)
+  unitCost      Decimal?          @db.Decimal(18, 4)
+  referenceType String?
+  referenceId   String?
+  note          String?
+  movementDate  DateTime          @default(now())
+  createdAt     DateTime          @default(now())
+
+  @@index([productId, movementDate])
+  @@index([referenceType, referenceId])
+}
+
+// current stock quantity
+model StockBalance {
+  id        String
+  productId String   @unique
+  quantity  Decimal
+  updatedAt DateTime
+}
+
+// Sometimes your physical stock and software stock do not match.
+model StockAdjustment {
+  id             String                @id @default(cuid())
+  adjustmentNo   String                @unique
+  direction      AdjustmentDirection
+  reason         String
+  description    String?
+  adjustmentDate DateTime              @default(now())
+  createdById    String?
+  createdBy      User?                 @relation("AdjustmentCreator", fields: [createdById], references: [id])
+  items          StockAdjustmentItem[]
+  createdAt      DateTime              @default(now())
+}
+
+model StockAdjustmentItem {
+  id           String          @id @default(cuid())
+  adjustmentId String
+  adjustment   StockAdjustment @relation(fields: [adjustmentId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product         @relation(fields: [productId], references: [id])
+  quantity     Decimal         @db.Decimal(18, 3)
+}
+
+// when a customer returns products
+model SalesReturn {
+  id          String            @id @default(cuid())
+  // Unique return number.
+  returnNo    String            @unique
+  // Original sales invoice, if linked.
+  saleId      String?
+  // Customer returning the products.
+  customerId  String
+  returnDate  DateTime
+  // Total value of returned products.
+  returnValue Decimal
+  // Money refunded to the customer.
+  cashRefund  Decimal
+  // Reason for the return.
+  note        String?
+  items       SalesReturnItem[]
+  createdAt   DateTime          @default(now())
+  sale        Sale?             @relation(fields: [saleId], references: [id])
+}
+
+model SalesReturnItem {
+  id            String      @id @default(cuid())
+  salesReturnId String
+  salesReturn   SalesReturn @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
+  productId     String
+  quantity      Decimal     @db.Decimal(18, 3)
+  unitPrice     Decimal     @db.Decimal(18, 4)
+  lineTotal     Decimal     @db.Decimal(18, 2)
+}
+
+// returning products to suppliers
+// purchased 100 bags of cement, but 5 bags are damaged. You return those 5 bags to the supplier.
+model PurchaseReturn {
+  id          String               @id @default(cuid())
+  returnNo    String               @unique
+  purchaseId  String?
+  purchase    Purchase?            @relation(fields: [purchaseId], references: [id])
+  supplierId  String
+  returnDate  DateTime             @default(now())
+  returnValue Decimal              @db.Decimal(18, 2)
+  cashRefund  Decimal              @default(0) @db.Decimal(18, 2)
+  note        String?
+  items       PurchaseReturnItem[]
+  createdAt   DateTime             @default(now())
+}
+
+model PurchaseReturnItem {
+  id               String         @id @default(cuid())
+  purchaseReturnId String
+  purchaseReturn   PurchaseReturn @relation(fields: [purchaseReturnId], references: [id], onDelete: Cascade)
+  productId        String
+  quantity         Decimal        @db.Decimal(18, 3)
+  unitPrice        Decimal        @db.Decimal(18, 4)
+  lineTotal        Decimal        @db.Decimal(18, 2)
+}
+
+// giving customers price estimates
+// Before a customer buys blocks, they may ask for a price quotation.
+model Quotation {
+  id          String          @id @default(cuid())
+  quoteNumber String          @unique
+  customerId  String
+  customer    Party           @relation(fields: [customerId], references: [id])
+  quoteDate   DateTime        @default(now())
+  validUntil  DateTime?
+  subtotal    Decimal         @default(0) @db.Decimal(18, 2)
+  discount    Decimal         @default(0) @db.Decimal(18, 2)
+  vatRate     Decimal         @default(0) @db.Decimal(5, 2)
+  vatAmount   Decimal         @default(0) @db.Decimal(18, 2)
+  total       Decimal         @default(0) @db.Decimal(18, 2)
+  status      DocumentStatus  @default(DRAFT)
+  notes       String?
+  items       QuotationItem[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model QuotationItem {
+  id          String    @id @default(cuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  productId   String
+  quantity    Decimal   @db.Decimal(18, 3)
+  unitPrice   Decimal   @db.Decimal(18, 4)
+  lineTotal   Decimal   @db.Decimal(18, 2)
+}
+
+// cash and bank transaction history
+// It stores your company's cash, bank and wallet accounts.
+model AccountTransaction {
+  id              String           @id @default(cuid())
+  accountId       String
+  account         Account          @relation(fields: [accountId], references: [id])
+  transactionDate DateTime         @default(now())
+  direction       PaymentDirection
+  amount          Decimal          @db.Decimal(18, 2)
+  referenceType   String?
+  referenceId     String?
+  note            String?
+  createdAt       DateTime         @default(now())
+
+  @@index([accountId, transactionDate])
+}
+
+// transferring money between accounts
+model FundTransfer {
+  id            String         @id @default(cuid())
+  transferNo    String         @unique
+  // Account money comes from.
+  fromAccountId String
+  // Account money goes to
+  toAccountId   String
+  // Transfer amount.
+  amount        Decimal        @db.Decimal(18, 2)
+  transferDate  DateTime       @default(now())
+  note          String?
+  // Draft, completed or cancelled.
+  status        TransferStatus @default(DRAFT)
+  createdAt     DateTime       @default(now())
+
+  @@index([transferDate])
+}
+
+// Electricity bill., Employee tea expenses.,Office rent.
+model IncomeExpense {
+  id            String            @id @default(cuid())
+  entryNo       String            @unique
+  type          IncomeExpenseType
+  title         String
+  category      String?
+  amount        Decimal           @db.Decimal(18, 2)
+  accountId     String?
+  entryDate     DateTime          @default(now())
+  description   String?
+  attachmentUrl String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([type, entryDate])
+}
+
+// employee information Your User model stores login information.But employees also have HR-related information.That's why we created StaffProfile
+model StaffProfile {
+  id               String          @id @default(cuid())
+  userId           String          @unique
+  position         String?
+  monthlySalary    Decimal         @default(0) @db.Decimal(18, 2)
+  joiningDate      DateTime?
+  status           RecordStatus    @default(ACTIVE)
+  address          String?
+  emergencyContact String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  advances         SalaryAdvance[]
+  payrolls         Payroll[]
+}
+
+// employee salary advances
+model SalaryAdvance {
+  id          String       @id @default(cuid())
+  staffId     String
+  staff       StaffProfile @relation(fields: [staffId], references: [id])
+  amount      Decimal      @db.Decimal(18, 2)
+  advanceDate DateTime     @default(now())
+  note        String?
+  // indicates whether the advance has been accounted for or cleared. You can deduct this amount from the employee's salary when processing payroll.
+  settled     Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+
+  @@index([staffId, advanceDate])
+}
+
+// monthly salary calculation
+model Payroll {
+  id               String           @id @default(cuid())
+  payrollNo        String           @unique
+  staffId          String
+  staff            StaffProfile     @relation(fields: [staffId], references: [id])
+  // Month number, such as 12.
+  periodMonth      Int
+  // Basic monthly salary.
+  periodYear       Int
+  baseSalary       Decimal          @db.Decimal(18, 2)
+  // Extra benefits.
+  allowances       Decimal          @default(0) @db.Decimal(18, 2)
+  // Other salary deductions.
+  deductions       Decimal          @default(0) @db.Decimal(18, 2)
+  // Advance deducted from salary.
+  advanceDeduction Decimal          @default(0) @db.Decimal(18, 2)
+  // Final salary payable
+  netPay           Decimal          @db.Decimal(18, 2)
+  // Amount already paid.
+  paidAmount       Decimal          @default(0) @db.Decimal(18, 2)
+  // Draft, paid, partially paid or cancelled.
+  status           PayrollStatus    @default(DRAFT)
+  createdById      String?
+  createdBy        User?            @relation("PayrollCreator", fields: [createdById], references: [id])
+  payments         PayrollPayment[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([staffId, periodMonth, periodYear])
+}
+
+// Because salary may be paid in multiple instalments.
+model PayrollPayment {
+  id String @id @default(cuid())
+
+  payrollId String
+  payroll   Payroll  @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id])
+  amount    Decimal  @db.Decimal(18, 2)
+  paidAt    DateTime @default(now())
+  reference String?
+}
+
+// reminders for business activities
+model Reminder {
+  id          String         @id @default(cuid())
+  title       String
+  type        ReminderType   @default(CUSTOM)
+  status      ReminderStatus @default(PENDING)
+  dueAt       DateTime?
+  partyId     String?
+  party       Party?         @relation(fields: [partyId], references: [id])
+  description String?
+  createdById String?
+  createdBy   User?          @relation("ReminderCreator", fields: [createdById], references: [id])
+  completedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status, dueAt])
+}
+
+// managing block manufacturing This section is especially useful if your company manufactures bricks or blocks. You start manufacturing 5,000 red blocks.
+
+model ProductionBatch {
+  id          String               @id @default(cuid())
+  batchNumber String               @unique
+  plannedDate DateTime?
+  startedAt   DateTime?
+  completedAt DateTime?
+  status      ProductionStatus     @default(PLANNED)
+  notes       String?
+  materials   ProductionMaterial[]
+  outputs     ProductionOutput[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+}
+
+model ProductionMaterial {
+  id        String          @id @default(cuid())
+  batchId   String
+  batch     ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product         @relation(fields: [productId], references: [id])
+  quantity  Decimal         @db.Decimal(18, 3)
+  unitCost  Decimal?        @db.Decimal(18, 4)
+}
+
+model ProductionOutput {
+  id        String          @id @default(cuid())
+  batchId   String
+  batch     ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product         @relation(fields: [productId], references: [id])
+  quantity  Decimal         @db.Decimal(18, 3)
+  unitCost  Decimal?        @db.Decimal(18, 4)
+}
+
+// storing application settings This table stores settings that Admin can change without changing the database structure.
+model AppSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id          String      @id @default(cuid())
+  userId      String?
+  user        User?       @relation(fields: [userId], references: [id])
+  action      AuditAction
+  module      String
+  recordId    String?
+  description String?
+  oldData     Json?
+  newData     Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime    @default(now())
+
+  @@index([userId, createdAt])
+  @@index([module, recordId])
+}
+
+// User and access management
+// User → UserRole → Role → RolePermission → Permission
+// Business management
+// Party → Purchase / Sale / Payment / Quotation
+// Product and inventory
+// Product → PurchaseItem / SaleItem → StockMovement → StockBalance
+// Finance
+// Account → Payment → PaymentAllocation → AccountTransaction
+// Employee management
+// User → StaffProfile → SalaryAdvance / Payroll → PayrollPayment
+// Production
+// ProductionBatch → ProductionMaterial / ProductionOutput → Product
+// System control
+// AppSetting + AuditLog
