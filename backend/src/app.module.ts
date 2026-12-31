@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { RolesModule } from './roles/roles.module.js';
@@ -23,7 +25,30 @@ import { FundTransfersModule } from './modules/fund-transfers/fund-transfers.mod
 import { IncomeExpensesModule } from './modules/income-expenses/income-expenses.module.js';
 
 @Module({
-  imports: [AuthModule, UsersModule, RolesModule, PermissionsModule, DashboardModule, PartiesModule, ProductsModule, UnitsModule, PurchasesModule, SalesModule, PaymentsModule, AccountsModule, InventoryModule, StockAdjustmentsModule, SalesReturnsModule, PurchaseReturnsModule, QuotationsModule, LedgerModule, FundTransfersModule, IncomeExpensesModule],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    RolesModule,
+    PermissionsModule,
+    DashboardModule,
+    PartiesModule,
+    ProductsModule,
+    UnitsModule,
+    PurchasesModule,
+    SalesModule,
+    PaymentsModule,
+    AccountsModule,
+    InventoryModule,
+    StockAdjustmentsModule,
+    SalesReturnsModule,
+    PurchaseReturnsModule,
+    QuotationsModule,
+    LedgerModule,
+    FundTransfersModule,
+    IncomeExpensesModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
